@@ -11,3 +11,8 @@
 ## 0.0.1+2
 
 - Update README.md file.
+
+## 0.0.1+3
+
+- Update dependencies.
+- Fix README.md file errors.
