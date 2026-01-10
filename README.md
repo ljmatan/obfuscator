@@ -52,9 +52,9 @@ dependencies found in the sources.
 
 ## Quick start
 
-1. CLI Usage
+### 1. CLI Usage
 
-1.1 Install the package
+**1.1** Install the package:
 
 You can install the package from the command line:
 
@@ -62,7 +62,7 @@ You can install the package from the command line:
 dart pub global activate obfuscator
 ```
 
-1.2 Run the obfuscator:
+**1.2** Run the obfuscator:
 
 Once the package is installed, simply define the source (`--src`) and output (`--out`) directories,
 and the tool will proceed with the obfuscation process.
@@ -73,7 +73,7 @@ Multiple projects can be setup for obfuscation by separating file paths with a c
 obfuscator --src="/path/to/project1,/path/to/project2" --out="/path/to/output"
 ```
 
-1.3 Optionally, provide annotation or object identifiers to exclude certain symbols from obfuscation:
+**1.3** Optionally, provide annotation or object identifiers to exclude certain symbols from obfuscation:
 
 Comma-separated list of identifiers entered with the `pub` argument are excluded from obfuscation.
 
@@ -81,11 +81,11 @@ Comma-separated list of identifiers entered with the `pub` argument are excluded
 dart run bin/obfuscator.dart --src ./my_app --out ./obf_out --pub NoObfuscation,AppLocalizations
 ```
 
-2. Run From Source
+### 2. Run From Source
 
 The project can also be ran using it's source code:
 
-2.1 Git clone
+**2.1** Git clone:
 
 Repo is fetched to the device using git.
 
@@ -93,7 +93,7 @@ Repo is fetched to the device using git.
 git clone https://github.com/ljmatan/obfuscator
 ```
 
-2.2 Run the obfuscator:
+**2.2** Run the obfuscator:
 
 Providing the comma-separated source directory locations as `src` named argument,
 while also including the output directory location with the `out` argument.
@@ -102,7 +102,7 @@ while also including the output directory location with the `out` argument.
 dart run bin/obfuscator.dart --src "/path/to/project1,/path/to/project2" --out "/path/to/output"
 ```
 
-2.3 Optionally, provide annotation or object identifiers to exclude certain symbols from obfuscation:
+**2.3** Optionally, provide annotation or object identifiers to exclude certain symbols from obfuscation:
 
 Comma-separated list of identifiers entered with the `pub` argument are excluded from obfuscation.
 
@@ -180,7 +180,7 @@ https://github.com/ljmatan/obfuscator/tree/main/output
 
 ## Generated outputs
 
-- `<out>/copy/<name>/...` — obfuscated copy of each provided source project.
+- `<out>/source/<name>/...` — obfuscated copy of each provided source project.
 - `<out>/merged.dart` — single-file merge of the processed codebase.
 - `<out>/pubspec.yaml` — generated or inferred `pubspec.yaml`.
 - `<out>/mappings.json` — JSON map of original → obfuscated symbol names.
