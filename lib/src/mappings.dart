@@ -1,37 +1,58 @@
+/// A record of one renamed declaration, kept so that obfuscated output can be
+/// traced back to the sources it was produced from.
+///
 class Mapping {
+  /// Records the rename of [id] to [replacementId].
+  ///
   Mapping({
-    required this.filePath,
     required this.id,
     required this.replacementId,
-    required this.parentId,
-    required this.offset,
-    required this.referenceMappings,
+    required this.kind,
+    required this.declarationFilePath,
+    required this.declarationOffset,
+    required this.occurrenceCount,
+    required this.groupSize,
   });
 
-  final String filePath;
+  /// The original written identifier.
+  ///
+  final String id;
 
-  final String? id;
-
+  /// The identifier written to the obfuscated output.
+  ///
   final String replacementId;
 
-  final String? parentId;
+  /// Category of the renamed declaration.
+  ///
+  final String kind;
 
-  final int offset;
+  /// Source-root relative path of the file declaring the identifier.
+  ///
+  final String? declarationFilePath;
 
-  final List<Mapping>? referenceMappings;
+  /// Offset of the declared identifier within [declarationFilePath].
+  ///
+  final int? declarationOffset;
 
+  /// Number of rewritten occurrences of the identifier.
+  ///
+  final int occurrenceCount;
+
+  /// Number of declarations constrained to share the replacement identifier.
+  ///
+  final int groupSize;
+
+  /// JSON representation of the record.
+  ///
   Map<String, dynamic> toJson() {
     return {
-      'filePath': filePath,
       'id': id,
       'replacementId': replacementId,
-      'parentId': parentId,
-      'offset': offset,
-      'referenceMappings': referenceMappings?.map(
-        (referenceMapping) {
-          return referenceMapping.toJson();
-        },
-      ).toList(),
+      'kind': kind,
+      'declarationFilePath': declarationFilePath,
+      'declarationOffset': declarationOffset,
+      'occurrenceCount': occurrenceCount,
+      'groupSize': groupSize,
     };
   }
 }

@@ -1,5 +1,12 @@
 include: package:lints/core.yaml
 
+analyzer:
+  exclude:
+    # Obfuscation inputs and results, not sources of this package.
+    - example/**
+    - output/**
+    - out/**
+
 linter:
   rules:
     prefer_single_quotes: true

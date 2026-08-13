@@ -1,156 +1,82 @@
 import 'package:analyzer/dart/element/element.dart' as analyzer_element;
-import 'package:analyzer/dart/element/type.dart' as analyzer_type;
-import 'package:obfuscator/src/collector.dart';
 
-/// Extension methods and properties for the metadata (annotations)
-/// associated with an element or fragment.
+/// Extension methods used to reduce the many semantic models the analyzer may
+/// hand out for a single written identifier down to one canonical element.
 ///
-extension MetadataExt on analyzer_element.Metadata {
-  /// Whether the AST node is annotated as an [override]n field.
+/// Rewriting an identifier is only correct if every occurrence of a name maps to
+/// the same element, so the following views are collapsed:
+///
+/// - Substituted members of generic types, back onto their declaration.
+/// - Getters and setters, onto the field or variable inducing them, since a
+///   field and its accessors always share one written name.
+/// - Initialising formals (`this.value`) onto the field they initialise, and
+///   super parameters (`super.value`) onto the parameter they forward to, since
+///   the language requires those names to match.
+///
+extension ElementExt on analyzer_element.Element {
+  /// The single element every occurrence of this identifier is attributed to.
   ///
-  bool get isOverriden {
-    return annotations.any(
-      (annotation) {
-        return (annotation.element?.name ?? annotation.element?.displayName) == 'override';
-      },
-    );
+  analyzer_element.Element get canonicalElement {
+    var element = baseElement;
+    // Bounded so that a malformed super parameter chain cannot loop forever.
+    for (int depth = 0; depth < 32; depth++) {
+      if (element is analyzer_element.PropertyAccessorElement) {
+        final variable = element.variable.baseElement;
+        if (variable == element) break;
+        element = variable;
+        continue;
+      }
+      if (element is analyzer_element.FieldFormalParameterElement) {
+        final field = element.field?.baseElement;
+        if (field == null) break;
+        element = field;
+        continue;
+      }
+      if (element is analyzer_element.SuperFormalParameterElement) {
+        final superParameter = element.superConstructorParameter?.baseElement;
+        if (superParameter == null) break;
+        element = superParameter;
+        continue;
+      }
+      break;
+    }
+    return element;
+  }
+
+  /// Whether the element is declared by the given [library].
+  ///
+  bool isDeclaredIn(
+    analyzer_element.LibraryElement? library,
+  ) {
+    final elementLibrary = this.library;
+    return elementLibrary != null && library != null && elementLibrary == library;
   }
 }
 
-extension InterfaceElementExt on analyzer_element.InterfaceElement {
-  /// Whether `this` is declared within one of the packages to be obfuscated.
+/// Extension methods for reading the members declared by a type.
+///
+extension InstanceElementExt on analyzer_element.InstanceElement {
+  /// Every field, getter, setter, and method declared by this type.
   ///
-  bool _isFirstParty({
-    required Iterable<ObjectCollectorSource> objectCollectorSources,
-    required analyzer_type.InterfaceType supertype,
-    required Iterable<String> packageIds,
-  }) {
-    return packageIds.any(
-          supertype.element.library.uri.toString().contains,
-        ) ||
-        objectCollectorSources.any(
-          (source) {
-            return supertype.element.library.uri.toString().contains(source.file.path);
-          },
-        );
-  }
-
-  /// Returns the first supertype that declares a method matching the provided [elementId].
+  /// Constructors are excluded: they are not inherited, so they never take part
+  /// in the name groups formed along a type hierarchy.
   ///
-  analyzer_element.InterfaceElement? getSupertypeWithMethod({
-    required Iterable<ObjectCollectorSource> objectCollectorSources,
-    required Iterable<String> packageIds,
-    required analyzer_element.Element? referenceElement,
-  }) {
-    try {
-      return allSupertypes.firstWhere(
-        (supertype) {
-          return _isFirstParty(
-                objectCollectorSources: objectCollectorSources,
-                supertype: supertype,
-                packageIds: packageIds,
-              ) &&
-              (referenceElement is analyzer_element.GetterElement &&
-                      supertype.getters.any(
-                        (getter) {
-                          return getter.name == referenceElement.name && !getter.metadata.isOverriden;
-                        },
-                      ) ||
-                  referenceElement is analyzer_element.SetterElement &&
-                      supertype.setters.any(
-                        (setter) {
-                          return setter.name == referenceElement.name && !setter.metadata.isOverriden;
-                        },
-                      ) ||
-                  referenceElement != null &&
-                      supertype.methods.any(
-                        (method) {
-                          return method.name == referenceElement.name && !method.metadata.isOverriden;
-                        },
-                      ));
-        },
-      ).element;
-    } catch (e) {
-      return null;
-    }
+  Iterable<analyzer_element.Element> get declaredMembers {
+    return <analyzer_element.Element>[
+      ...fields,
+      ...getters,
+      ...setters,
+      ...methods,
+    ];
   }
+}
 
-  /// Returns the first supertype that declares a field matching the provided [fieldName].
+/// Extension methods for the metadata (annotations) associated with a declaration.
+///
+extension MetadataExt on analyzer_element.Metadata {
+  /// Whether the declaration carries the `override` annotation.
   ///
-  analyzer_element.InterfaceElement? getSupertypeWithField({
-    required Iterable<ObjectCollectorSource> objectCollectorSources,
-    required Iterable<String> packageIds,
-    required String? fieldName,
-  }) {
-    if (fieldName == null) return null;
-    try {
-      return allSupertypes.firstWhere(
-        (supertype) {
-          return _isFirstParty(
-                objectCollectorSources: objectCollectorSources,
-                supertype: supertype,
-                packageIds: packageIds,
-              ) &&
-              supertype.element.fields.any(
-                (field) {
-                  return !field.metadata.isOverriden && field.name == fieldName;
-                },
-              );
-        },
-      ).element;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  analyzer_element.ExecutableElement? getMethodElement({
-    required analyzer_element.Element? referenceElement,
-  }) {
-    if (referenceElement == null) return null;
-    if (referenceElement is analyzer_element.GetterElement) {
-      try {
-        return getters.firstWhere(
-          (getter) {
-            return getter.name == referenceElement.name;
-          },
-        );
-      } catch (e) {
-        return null;
-      }
-    }
-    if (referenceElement is analyzer_element.SetterElement) {
-      try {
-        return setters.firstWhere(
-          (setter) {
-            return setter.name == referenceElement.name;
-          },
-        );
-      } catch (e) {
-        return null;
-      }
-    }
-    try {
-      return methods.firstWhere(
-        (method) {
-          return method.name == referenceElement.name;
-        },
-      );
-    } catch (e) {
-      return null;
-    }
-  }
-
-  analyzer_element.FieldElement? getFieldElement({
-    required String? fieldName,
-  }) {
-    try {
-      return fields.firstWhere(
-        (field) {
-          return field.name == fieldName;
-        },
-      );
-    } catch (e) {
-      return null;
-    }
+  bool get isOverriden {
+    return hasOverride;
   }
 }
